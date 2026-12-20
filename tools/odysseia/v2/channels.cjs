@@ -1,6 +1,8 @@
 'use strict';
-async function scanChannels() {
-  const route=location.pathname.match(/^\/channels\/(1134557553011998840|1380075940285124724)(?:\/\d{17,20}){0,2}\/?$/);
+const {normalizeDecorative}=require('./normalize.cjs');
+async function scanChannels(normFn) {
+  const route=location.pathname.match(/^\/channels\/(1134557553011998840|1380075940285124724)(?:\/\d{17,20}(?:\/(?:threads\/\d{17,20}|\d{17,20}))?)?\/?$/);
+  const norm=typeof normFn==='function'?normFn:(s=>typeof s==='string'?s.trim():'');
   if(location.origin!=='https://discord.com'||!route)return {status:'out_of_scope'};
   const guild=route[1],initial=location.href;
   const source='https://discord.com/channels/'+guild;
@@ -32,7 +34,7 @@ async function scanChannels() {
   }
   for(let step=0;step<=5;step++){
     let view=inspect();
-    for(let retry=0;retry<2&&view.status==='not_ready';retry++){await wait(400);view=inspect();}
+    for(let retry=0;retry<8&&view.status==='not_ready';retry++){await wait(100);view=inspect();}
     if(view.status!=='ok')return {status:view.status,kind:'channels',source,windows,complete:false};
     const {sc}=view;
     const local=new Map();
@@ -53,7 +55,10 @@ async function scanChannels() {
       const type=label.match(/[（(]([^（）()]*频道|Forum Channel|Text Channel|Announcement Channel)[）)]/i)?.[1]||null;
       const name=label.replace(/^(?:未读|[\d,]+ 个提及)[，,]\s*/,'')
         .split(/[（(](?:文字频道|论坛频道|公告频道|语音频道|Forum Channel|Text Channel|Announcement Channel)[）)]/i)[0].trim();
-      local.set(id,{id,name:name.slice(0,120),category:category||found.get(id)?.category||null,type,
+      const rawName=name.slice(0,120);
+      const rawCategory=category||found.get(id)?.category||null;
+      local.set(id,{id,name:rawName,normalizedName:norm(rawName).slice(0,120),
+        category:rawCategory,normalizedCategory:rawCategory?norm(rawCategory).slice(0,100):null,type,
         ageRestricted:/年龄限制|age.restricted/i.test(label),
         privateLabel:/私密频道|private channel/i.test(label),url:'https://discord.com'+path});
     }
@@ -70,14 +75,28 @@ async function scanChannels() {
     stationary=lastTop===top&&!added?stationary+1:0;
     lastTop=top;
     previous=ids;
-    if(stationary>=2){stop=bottom?'boundary_observed':'stalled';break;}
+    if(bottom&&sc.scrollHeight<=sc.clientHeight+2){stop='boundary_observed';break;}
+    if(stationary>=2||(bottom&&stationary>=1)){stop=bottom?'boundary_observed':'stalled';break;}
     if(step===5)break;
+    const prevFirst=ids[0],prevLast=ids.at(-1),prevCount=ids.length;
     sc.scrollBy({top:Math.max(1,Math.floor(sc.clientHeight*.8)),behavior:'instant'});
-    await wait(700);
+    for(let poll=0;poll<8;poll++){
+      await wait(80);
+      if(location.href!==initial)break;
+      if(Math.round(sc.scrollTop)!==top){
+        const cur=[...sc.querySelectorAll(selector)].filter(visible);
+        const curFirst=cur[0]?.getAttribute('href')?.slice(prefix.length);
+        const curLast=cur.at(-1)?.getAttribute('href')?.slice(prefix.length);
+        if(cur.length!==prevCount||curFirst!==prevFirst||curLast!==prevLast)break;
+        if(poll>=2)break;
+      }else if(poll>=2){
+        break;
+      }
+    }
   }
   return {status:found.size?'ok':'not_ready',kind:'channels',source,guild,
     items:[...found.values()],categories:[...categories].map(([name,expanded])=>({name,expanded})),
     windows,unique:found.size,moved:windows.some(w=>w.top!==windows[0].top),
     resume:{top:lastTop,anchor:previous.at(-1)||null},stop,complete:false,confirmedEnd:false};
 }
-module.exports={scanChannels,code:'return ('+scanChannels.toString()+')();'};
+module.exports={scanChannels,normalizeDecorative,code:'return ('+scanChannels.toString()+')('+normalizeDecorative.toString()+');'};

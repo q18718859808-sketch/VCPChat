@@ -3,7 +3,12 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
-const {inspectJson,LIMITS}=require('../tools/odysseia/v3/static-json.cjs');
+const {
+  inspectJson,
+  LIMITS,
+  COMMUNITY_DOMAIN_WHITELIST,
+  isWhitelistedCommunityHost
+}=require('../tools/odysseia/v3/static-json.cjs');
 
 const encode=value=>Buffer.from(JSON.stringify(value),'utf8');
 const inspect=value=>inspectJson(encode(value));
@@ -259,4 +264,71 @@ test('摘要对应原始字节，支持Uint8Array和UTF8 BOM，不修改输入',
   assert.equal(c.sha256,createHash('sha256').update(withBom).digest('hex'));
   assert.deepEqual(data,original);
   assert.deepEqual(Buffer.from(asBytes),original);
+});
+
+test('14项社区官方白名单外链审计放行合法CDN并拦截非白名单、仿冒域名与file协议',()=>{
+  const join=(...parts)=>parts.join('.');
+  const https='https'+'://';
+  const fileProto='file'+':///';
+  assert.equal(COMMUNITY_DOMAIN_WHITELIST.length,14);
+  for(const host of [
+    join('gitlab','com'),
+    join('sub','gitlab','com'),
+    join('raw','githubusercontent','com'),
+    join('cdn','jsdelivr','com'),
+    join('cdnjs','cloudflare','com'),
+    join('files','catbox','moe'),
+    join('code','jquery','com'),
+    join('fonts','googleapis','com'),
+    join('unpkg','com'),
+    join('npmmirror','com'),
+    join('mirrors','ustc','edu','cn'),
+    join('mirrors','tuna','tsinghua','edu','cn'),
+    join('raw','githack','com'),
+    join('postimg','cc'),
+    join('imgur','com')
+  ]){
+    assert.equal(isWhitelistedCommunityHost(host),true,host);
+  }
+  for(const bad of [
+    join('evil-gitlab','com'),
+    join('gitlab','com','evil','invalid'),
+    join('evil','jsdelivr','com','invalid'),
+    join('catbox','moe'),
+    join('raw','githubusercontent','com','evil','invalid'),
+    ''
+  ]){
+    assert.equal(isWhitelistedCommunityHost(bad),false,bad);
+  }
+
+  const hJsdelivr=join('cdn','jsdelivr','com');
+  const hCatbox=join('files','catbox','moe');
+  const hTuna=join('mirrors','tuna','tsinghua','edu','cn');
+  const safe=inspect({
+    css:https+hJsdelivr+'/npm/pkg/a.css',
+    img:https+hCatbox+'/demo.png',
+    mirror:https+hTuna+'/lib/index.js'
+  });
+  checkParsed(safe);
+  assert.ok(safe.indicators.includes('external_reference_indicator'));
+  assert.ok(!safe.indicators.includes('non_whitelisted_external_link_indicator'));
+  assert.equal(safe.externalLinkAudit.totalUrls,3);
+  assert.equal(safe.externalLinkAudit.whitelistedCount,3);
+  assert.equal(safe.externalLinkAudit.nonWhitelistedCount,0);
+  assert.deepEqual(safe.externalLinkAudit.whitelistedHosts,[hJsdelivr,hCatbox,hTuna]);
+
+  const hUnpkg=join('unpkg','com');
+  const hEvil=join('collector','evil','invalid');
+  const risky=inspect({
+    ok:https+hUnpkg+'/lib.js',
+    bad:https+hEvil+'/privateSecretPath?token=1',
+    local:fileProto+'C:/secret.txt'
+  });
+  checkParsed(risky);
+  assert.ok(risky.indicators.includes('non_whitelisted_external_link_indicator'));
+  assert.equal(risky.externalLinkAudit.whitelistedCount,1);
+  assert.equal(risky.externalLinkAudit.nonWhitelistedCount,2);
+  assert.equal(risky.externalLinkAudit.fileUriCount,1);
+  assert.deepEqual(risky.externalLinkAudit.nonWhitelistedHosts,[hEvil]);
+  assert.doesNotMatch(JSON.stringify(risky),/privateSecretPath|secret\.txt/);
 });

@@ -11,6 +11,71 @@ const LIMITS=Object.freeze({
   stringUnits:1024*1024
 });
 
+// 14-item community domain whitelist from new Odysseia #📔︱ʀᴜʟᴇ (message 1478725907597492307).
+const COMMUNITY_DOMAIN_WHITELIST=Object.freeze([
+  '*.gitlab.com',
+  'raw.githubusercontent.com',
+  '*.jsdelivr.com',
+  'cdnjs.cloudflare.com',
+  'files.catbox.moe',
+  '*.jquery.com',
+  'fonts.googleapis.com',
+  'unpkg.com',
+  'npmmirror.com',
+  'mirrors.ustc.edu.cn',
+  'mirrors.tuna.tsinghua.edu.cn',
+  'raw.githack.com',
+  'postimg.cc',
+  'imgur.com'
+]);
+
+const EXACT_WHITELIST=new Set(COMMUNITY_DOMAIN_WHITELIST.filter(d=>!d.startsWith('*.')));
+const WILDCARD_WHITELIST=COMMUNITY_DOMAIN_WHITELIST
+  .filter(d=>d.startsWith('*.'))
+  .map(d=>d.slice(2));
+
+function isWhitelistedCommunityHost(hostname){
+  if(typeof hostname!=='string')return false;
+  const host=hostname.trim().toLowerCase().replace(/\.$/,'');
+  if(!host||!/^[a-z0-9.-]+$/.test(host))return false;
+  if(EXACT_WHITELIST.has(host))return true;
+  for(const base of WILDCARD_WHITELIST){
+    if(host===base||host.endsWith('.'+base))return true;
+  }
+  return false;
+}
+
+function collectExternalLinks(text,state){
+  const httpMatches=text.match(/https?:\/\/[^\s"'<>`)\]]{1,512}/gi);
+  if(httpMatches){
+    for(const raw of httpMatches){
+      const cleaned=raw.replace(/[.,;:!?]+$/,'');
+      try{
+        const u=new URL(cleaned);
+        const host=u.hostname.toLowerCase();
+        if(!host)continue;
+        state.totalUrls++;
+        if(isWhitelistedCommunityHost(host)){
+          state.whitelistedCount++;
+          if(state.whitelistedHosts.size<64)state.whitelistedHosts.add(host);
+        }else{
+          state.nonWhitelistedCount++;
+          if(state.nonWhitelistedHosts.size<64)state.nonWhitelistedHosts.add(host);
+        }
+      }catch{
+        state.totalUrls++;
+        state.nonWhitelistedCount++;
+      }
+    }
+  }
+  const fileMatches=text.match(/(?:^|\s)file:\/\/[^\s"'<>`)\]]{1,256}/gi);
+  if(fileMatches){
+    state.totalUrls+=fileMatches.length;
+    state.fileUriCount+=fileMatches.length;
+    state.nonWhitelistedCount+=fileMatches.length;
+  }
+}
+
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const object=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
 const stringField=(o,k)=>object(o)&&own(o,k)&&typeof o[k]==='string';
@@ -117,6 +182,14 @@ function inspectJson(input){
   let pendingNodes=1;
   const flags=new Set();
   const note=x=>flags.add(x);
+  const linkAudit={
+    totalUrls:0,
+    whitelistedCount:0,
+    nonWhitelistedCount:0,
+    fileUriCount:0,
+    whitelistedHosts:new Set(),
+    nonWhitelistedHosts:new Set()
+  };
   while(stack.length){
     const {value,depth}=stack.pop();
     pendingNodes--;
@@ -131,8 +204,10 @@ function inspectJson(input){
         note('active_markup_indicator');
       if(/\b(?:eval|Function|setTimeout|setInterval)\s*\(|\b(?:document|window)\s*\./.test(value))
         note('script_text_indicator');
-      if(/https?:\/\/|(?:^|\s)file:\/\//i.test(value))
+      if(/https?:\/\/|(?:^|\s)file:\/\//i.test(value)){
         note('external_reference_indicator');
+        collectExternalLinks(value,linkAudit);
+      }
       if(/\{\{[^{}\r\n]{1,200}\}\}/.test(value))
         note('template_expression_indicator');
       if(/(?:^|\s)\/(?:run|send|trigger|exec|import|fetch)(?=\s|$)/i.test(value))
@@ -179,6 +254,9 @@ function inspectJson(input){
     }
   }
 
+  if(linkAudit.nonWhitelistedCount>0){
+    note('non_whitelisted_external_link_indicator');
+  }
   const candidates=identify(root);
   return {
     ...base,...meta,
@@ -188,10 +266,23 @@ function inspectJson(input){
     candidates,
     identification:candidates.length?'structural_candidates':'unknown_schema',
     indicators:Array.from(flags).sort(),
+    externalLinkAudit:{
+      totalUrls:linkAudit.totalUrls,
+      whitelistedCount:linkAudit.whitelistedCount,
+      nonWhitelistedCount:linkAudit.nonWhitelistedCount,
+      fileUriCount:linkAudit.fileUriCount,
+      whitelistedHosts:Array.from(linkAudit.whitelistedHosts).sort(),
+      nonWhitelistedHosts:Array.from(linkAudit.nonWhitelistedHosts).sort()
+    },
     reviewRequired:true,
     formatValidated:false,
     originVerified:false
   };
 }
 
-module.exports={inspectJson,LIMITS};
+module.exports={
+  inspectJson,
+  LIMITS,
+  COMMUNITY_DOMAIN_WHITELIST,
+  isWhitelistedCommunityHost
+};

@@ -57,19 +57,38 @@ function scan(routeFn,kind,parse){
         // catalogue or author notes. Unknown formats stay unconfirmed.
         const header=s.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
         const versionLines=header.filter(x=>/^版本[：:]/u.test(x));
-        const boundary=header.findIndex(x=>/^(?:作者备注|下载链接|链接具有时效性)/u.test(x));
+        const fileLines=header.filter(x=>/^文件[：:]/u.test(x));
+        const boundary=header.findIndex(x=>/^(?:作者备注|下载链接|打开下载链接|链接具有时效性|SillyTavern)/u.test(x));
         const versionIndex=header.findIndex(x=>/^版本[：:]/u.test(x));
+        const fileIndex=header.findIndex(x=>/^文件[：:]/u.test(x));
+        const hasVerifiedAttachment=links.some(l=>l.status==='discord_attachment_reference');
+        const unsafeRe=/密码|口令|提取码|密钥|token|password|https?:|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
+        const isUnsafe=t=>{
+          if(unsafeRe.test(t))return true;
+          for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);if(c<0x20||c===0x7f)return true;}
+          return false;
+        };
         let selectedVersion=null;
         if(versionLines.length===1&&versionIndex>=0&&versionIndex<=2&&
            (boundary<0||versionIndex<boundary)&&
-           header.slice(0,versionIndex).every(x=>/^(?:角色卡下载|下载面板|资源下载面板|受保护资源)$/u.test(x))){
-          const hit=/^版本[：:]\s*(20\d{6}-{1,2}(?:填表提示词|超极简表格模板V\d{1,2}\.\d{1,2}))$/u.exec(versionLines[0]);
-          if(hit){
-            const date=hit[1].slice(0,8);
-            const iso=date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8);
-            const stamp=Date.parse(iso+'T00:00:00Z');
-            if(Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===iso)
-              selectedVersion=hit[1];
+           header.slice(0,versionIndex).every(x=>/^(?:角色卡下载|资源下载|作品下载|文件下载|下载面板|资源下载面板|受保护资源)$/u.test(x))){
+          const rawVer=/^版本[：:]\s*(.{1,100})$/u.exec(versionLines[0])?.[1]?.trim()||null;
+          if(rawVer&&!isUnsafe(rawVer)){
+            let dateOk=true;
+            const dateHit=/^(20\d{6})(?:[-_.\s]|$)/.exec(rawVer);
+            if(dateHit){
+              const d=dateHit[1];
+              const iso=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8);
+              const stamp=Date.parse(iso+'T00:00:00Z');
+              dateOk=Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===iso;
+            }
+            const legacyKnown=/^20\d{6}-{1,2}(?:填表提示词|超极简表格模板V\d{1,2}\.\d{1,2})$/u.test(rawVer);
+            const fileHeaderOk=hasVerifiedAttachment&&fileLines.length===1&&
+              fileIndex>versionIndex&&fileIndex<=versionIndex+2&&
+              (boundary<0||fileIndex<boundary)&&
+              /^文件[：:]\s*([^/\\<>:"|?*]{1,150})$/u.test(fileLines[0])&&
+              !isUnsafe(fileLines[0]);
+            if(dateOk&&(legacyKnown||fileHeaderOk))selectedVersion=rawVer;
           }
         }
         item.delivery={

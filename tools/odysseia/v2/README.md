@@ -81,3 +81,10 @@ Discord 仅支持 1134557553011998840 和 1380075940285124724 两个社区。直
 导出器默认拒绝覆盖，重新导出前先备份并移走旧清单。skills.create.json 是六个 CreateSkill 参数对象的数组，不是 Loom 的运行文件。迁移时先检查已有同名项，然后逐项提交给 LoomController。current 编译成功后仍需按实际页面运行验收。
 
 回退只删除已确认属于本工程的六个 V2 Skill：ManageSkill(operation=delete,skillId=指定ID)，保留所有 V1 项。ProjectForge 工程文件单独预演回退。导出 JSON 为脚本生成，独立管理。无需清除登录状态。
+
+## V4 迭代升级（高速度与高精度）
+
+- **早退轮询与固定等待压缩**：全部 6 项 V2 Skill 激活后固定等待由 `1200ms` 压缩至 `250ms`；`channels.cjs`、`forum.cjs`、`messages.cjs`、`search.cjs` 均重构为 `80–150ms` 早退轮询，单屏触底即刻退出。实机 `browser:3`（新类脑 21 频道）耗时由 `3343ms` 降至 `534ms`（**-84.0% / 6.26×**）。
+- **SPA 线程路由与装饰字归一化**：新增 `normalize.cjs`（先预映射 `︱`/`│` 为 `|`，再 NFKC、小型大写字母映射与零宽符清理）；`channels.cjs` 兼容 `/channels/{guild}/{forum}/threads/{thread}` 并输出 `normalizedName` / `normalizedCategory`。
+- **索引站全语法检索**：`query.cjs` 与 `search.cjs` 对齐索引站 `searchTokenizer`，向后兼容既有四参数，新增 `tags`、`excludeTags`、`tagIds`、`excludeTagIds`、`authorIds`、`excludeAuthorIds`、`minReplies`、`dateFrom`、`dateTo`、`sort`（5 种排序）、`order`、`tagLogic`、`type`、`channel` 及无关键词纯筛选检索。
+- **V2 迁移清单最新校验**：`tools/odysseia/v2/skills.create.json`（6 项，`54546` 字节，SHA-256 `278a6fe69688c3e7515333245b1e14b454b4d58e2e8c0a7577a3473dc22f8270`）。

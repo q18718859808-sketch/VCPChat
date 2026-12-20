@@ -55,7 +55,7 @@ function createArgs(definition){
       command1:'target_activate',
       targetId1:'{{tab}}',
       command2:'wait',
-      waitMs2:1200,
+      waitMs2:250,
       command3:'execute_script',
       targetId3:'{{tab}}',
       executionWorld3:'ISOLATED',

@@ -2,7 +2,11 @@
 
 const {createHash}=require('node:crypto');
 const {inflateSync}=require('node:zlib');
-const {inspectJson}=require('./static-json.cjs');
+const {
+  inspectJson,
+  COMMUNITY_DOMAIN_WHITELIST,
+  isWhitelistedCommunityHost
+}=require('./static-json.cjs');
 
 const BASE=Object.freeze({
   executed:false,
@@ -135,6 +139,14 @@ function inspectPng(input){
   const embeddedCards=[];
   const candidateSet=new Set();
   const flags=new Set();
+  const pngLinks={
+    totalUrls:0,
+    whitelistedCount:0,
+    nonWhitelistedCount:0,
+    fileUriCount:0,
+    whitelistedHosts:new Set(),
+    nonWhitelistedHosts:new Set()
+  };
 
   while(offset<size){
     if(offset+12>size)return reject('truncated_png',meta);
@@ -197,6 +209,16 @@ function inspectPng(input){
               candidateSet.add('png_character_card_candidate');
               for(const c of summary.candidates||[])candidateSet.add(c);
               for(const f of summary.indicators||[])flags.add(f);
+              if(summary.externalLinkAudit){
+                pngLinks.totalUrls+=summary.externalLinkAudit.totalUrls||0;
+                pngLinks.whitelistedCount+=summary.externalLinkAudit.whitelistedCount||0;
+                pngLinks.nonWhitelistedCount+=summary.externalLinkAudit.nonWhitelistedCount||0;
+                pngLinks.fileUriCount+=summary.externalLinkAudit.fileUriCount||0;
+                for(const h of summary.externalLinkAudit.whitelistedHosts||[])
+                  if(pngLinks.whitelistedHosts.size<64)pngLinks.whitelistedHosts.add(h);
+                for(const h of summary.externalLinkAudit.nonWhitelistedHosts||[])
+                  if(pngLinks.nonWhitelistedHosts.size<64)pngLinks.nonWhitelistedHosts.add(h);
+              }
             }else{
               flags.add('embedded_card_json_rejected');
             }
@@ -234,6 +256,14 @@ function inspectPng(input){
     candidates,
     identification:candidates.length?'structural_candidates':'plain_png',
     indicators:Array.from(flags).sort(),
+    externalLinkAudit:{
+      totalUrls:pngLinks.totalUrls,
+      whitelistedCount:pngLinks.whitelistedCount,
+      nonWhitelistedCount:pngLinks.nonWhitelistedCount,
+      fileUriCount:pngLinks.fileUriCount,
+      whitelistedHosts:Array.from(pngLinks.whitelistedHosts).sort(),
+      nonWhitelistedHosts:Array.from(pngLinks.nonWhitelistedHosts).sort()
+    },
     reviewRequired:true,
     formatValidated:false,
     originVerified:false
@@ -467,5 +497,7 @@ module.exports={
   inspectArchive,
   inspectResource,
   PNG_LIMITS,
-  ARCHIVE_LIMITS
+  ARCHIVE_LIMITS,
+  COMMUNITY_DOMAIN_WHITELIST,
+  isWhitelistedCommunityHost
 };

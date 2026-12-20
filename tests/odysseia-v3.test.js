@@ -350,6 +350,31 @@ test('模板版本、日期和受保护资源头部可以严格识别',()=>{
   }
 });
 
+test('泛化交付面板支持任意社区作品版本并保持结构与安全拦截',()=>{
+  for(const [title,ver,file] of [
+    ['角色卡下载','v3.2-正式版','silver_city_v3.2.png'],
+    ['资源下载','20261221-酒馆美化包R4','ui_theme_r4.zip'],
+    ['作品下载','1.0.0-beta','preset_main.json']
+  ]){
+    const r=resourceFixture({panelText:`${title}\n版本： ${ver}\n文件： ${file}\n作者备注\nprivateFixtureNote\n打开下载链接`});
+    assert.equal(r.items[0].delivery.version,ver);
+    assert.doesNotMatch(JSON.stringify(r),/privateFixtureNote/);
+  }
+  for(const bad of [
+    '角色卡下载\n版本： 20260230-非法日期版\n文件： card.png\n打开下载链接',
+    '角色卡下载\n版本： v1.0 密码1234\n文件： card.png\n打开下载链接',
+    '角色卡下载\n版本： v1.0\n文件： ../escape.json\n打开下载链接',
+    '角色卡下载\n版本： v1.0\n作者备注\n文件： card.png\n打开下载链接'
+  ]){
+    assert.equal(resourceFixture({panelText:bad}).items[0].delivery.version,null,bad);
+  }
+  const foreignLink=resourceFixture({
+    foreign:true,
+    panelText:'角色卡下载\n版本： v3.2-正式版\n文件： card.png\n打开下载链接'
+  });
+  assert.equal(foreignLink.items[0].delivery.version,null);
+});
+
 test('备注伪造、未知版本、日期异常和重复版本不得成为交付身份',()=>{
   for(const s of [
     '作者备注\n版本：20261217--填表提示词\n下载链接',

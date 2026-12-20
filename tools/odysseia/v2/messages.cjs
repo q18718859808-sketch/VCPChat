@@ -53,8 +53,8 @@ async function browse(direction,read) {
         /^(跳转至顶部|Jump to Top)$/i.test((e.getAttribute('aria-label')||e.innerText||'').trim()));
     if(candidates.length!==1)return blocked('jump_unavailable');
     candidates[0].click();
-    for(let i=0;i<10;i++){
-      await delay(450);
+    for(let i=0;i<30;i++){
+      await delay(150);
       view=snapshot();
       if(view.status!=='ok'&&view.status!=='not_ready')return blocked(view.status);
       if(view.firstPostMounted)break;
@@ -72,9 +72,17 @@ async function browse(direction,read) {
   const sign=direction==='previous'?-1:1;
   for(let step=0;step<=3;step++){
     if(step){
-      await delay(850);
-      view=snapshot();
-      if(view.status==='not_ready'){await delay(500);view=snapshot();}
+      for(let poll=0;poll<10;poll++){
+        await delay(80);
+        view=snapshot();
+        if(view.status!=='ok'&&view.status!=='not_ready')break;
+        if(view.status==='ok'){
+          const ids=view.messages.map(m=>m.id);
+          if(ids.length!==previous.length||ids.some((id,i)=>id!==previous[i]))break;
+          if(poll>=5)break;
+        }
+      }
+      if(view.status==='not_ready'){await delay(240);view=snapshot();}
     }
     if(view.status!=='ok')return blocked(view.status);
     if(view.source!==source)return blocked('route_changed');

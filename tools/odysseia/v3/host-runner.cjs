@@ -10,6 +10,7 @@ const {
 }=require('./dom-dispatcher.cjs');
 const {inspectJson}=require('./static-json.cjs');
 const {inspectPng,inspectArchive,inspectResource}=require('./static-assets.cjs');
+const {downloadAndInspect,validateDownloadUrl}=require('./downloader.cjs');
 
 function assertStoreRoot(storeRoot){
   if(typeof storeRoot!=='string'||!storeRoot||!path.isAbsolute(storeRoot))
@@ -68,8 +69,10 @@ function createOdysseiaV3Host({
     inspectResource,
     inspectJson,
     inspectPng,
-    inspectArchive
+    inspectArchive,
+    validateDownloadUrl,
+    downloadAndInspect
   });
 }
 
-module.exports={createOdysseiaV3Host,assertStoreRoot};
+module.exports={createOdysseiaV3Host,assertStoreRoot,validateDownloadUrl,downloadAndInspect};

@@ -320,12 +320,14 @@ export function createBrowserSideProvider({
                 if (registration || !api?.browserRegisterTarget || !webview?.getWebContentsId) return;
                 const guestId = webview.getWebContentsId();
                 registeredGuestId = guestId;
+                const registrationRevision = assistanceRevision;
                 registration = api.browserRegisterTarget(tab.id, guestId).then(res => {
                     if (!res?.success) throw new Error(res?.error || '浏览器目标注册失败。');
                     if (disposed()) {
                         void api.browserUnregisterTarget?.(tab.id, guestId);
                         return;
                     }
+                    applyAssistanceSnapshot(res.data, registrationRevision, guestId);
                     resolveRegistration(res.data);
                     return true;
                 }).catch(error => rejectRegistration(error));
@@ -470,11 +472,94 @@ export function createBrowserSideProvider({
             cancelBtn.textContent = '取消协作';
             assistanceBox.append(assistanceText, completeBtn, cancelBtn);
             let assistance = null;
+            let assistanceRevision = 0;
+            let completionInFlight = null;
+            assistanceBox.setAttribute('aria-label', '浏览器人工协作');
+            assistanceBox.setAttribute('tabindex', '-1');
+            assistanceText.setAttribute('tabindex', '0');
+            completeBtn.classList.add('side-browser-assistance-complete');
+            cancelBtn.classList.add('side-browser-assistance-cancel');
+
+            const validAssistance = value => value &&
+                typeof value.requestId === 'string' && value.requestId.length > 0 &&
+                ['waiting', 'completed', 'cancelled'].includes(value.status);
+            const syncAssistanceButtons = () => {
+                const busy = completionInFlight !== null;
+                completeBtn.disabled = busy;
+                cancelBtn.disabled = busy;
+                assistanceBox.setAttribute('aria-busy', String(busy));
+            };
+            const renderAssistance = value => {
+                if (disposed() || (value !== null && !validAssistance(value))) return;
+                const next = value?.status === 'waiting' ? value : null;
+                const changed = assistance?.requestId !== next?.requestId;
+                if (changed) completionInFlight = null;
+                assistance = next;
+                assistanceBox.hidden = !next;
+                container.classList.toggle('has-pending-assistance', Boolean(next));
+                const message = next ? `AI 请求协助：${String(next.message || '请完成操作后确认。')}` : '';
+                if (assistanceText.textContent !== message) assistanceText.textContent = message;
+                if (changed) assistanceText.scrollTop = 0;
+                syncAssistanceButtons();
+            };
+            const matchesAssistanceTarget = (data, guestId) => Boolean(
+                data && data.appId === 'vcpchat-browser' &&
+                data.targetId === tab.id && (!data.id || data.id === tab.id) &&
+                registeredGuestId === guestId &&
+                (guestId === null || data.webContentsId === guestId)
+            );
+            const applyAssistanceSnapshot = (data, revision, guestId) => {
+                if (disposed() || revision !== assistanceRevision ||
+                    !matchesAssistanceTarget(data, guestId)) return;
+                if (!Object.prototype.hasOwnProperty.call(data, 'assistance')) return;
+                const value = data.assistance;
+                if (value !== null && !validAssistance(value)) return;
+                if (value && value.status !== 'waiting' && assistance &&
+                    value.requestId !== assistance.requestId) return;
+                renderAssistance(value);
+            };
+            const syncActiveTarget = async () => {
+                if (disposed()) return;
+                const revision = ++assistanceRevision;
+                const guestId = registeredGuestId;
+                try {
+                    const res = await api?.browserActiveTarget?.(tab.id);
+                    if (res?.success) applyAssistanceSnapshot(res.data, revision, guestId);
+                } catch (_error) {
+                    // Preserve the existing prompt until a valid host response arrives.
+                }
+            };
             const finishAssistance = async cancelled => {
-                if (!assistance) return;
-                const res = await api.browserCompleteAssistance?.(tab.id, assistance.requestId, cancelled);
-                if (res?.success) { assistance = null; assistanceBox.hidden = true; }
-                else toast(res?.error || '接管状态更新失败', 'warning');
+                if (disposed() || !assistance || completionInFlight) return;
+                const requestId = assistance.requestId;
+                const guestId = registeredGuestId;
+                const ticket = { requestId };
+                completionInFlight = ticket;
+                ++assistanceRevision;
+                syncAssistanceButtons();
+                try {
+                    const res = await api?.browserCompleteAssistance?.(tab.id, requestId, cancelled);
+                    if (disposed() || completionInFlight !== ticket ||
+                        assistance?.requestId !== requestId) return;
+                    const returned = res?.data?.assistance;
+                    const expected = cancelled ? 'cancelled' : 'completed';
+                    if (res?.success && matchesAssistanceTarget(res.data, guestId) &&
+                        returned?.requestId === requestId && returned.status === expected) {
+                        ++assistanceRevision;
+                        renderAssistance(null);
+                    } else {
+                        toast('接管状态更新失败，请确认当前协作提示后重试。', 'warning');
+                    }
+                } catch (_error) {
+                    if (!disposed() && completionInFlight === ticket) {
+                        toast('协作确认暂时失败，请稍后重试。', 'warning');
+                    }
+                } finally {
+                    if (!disposed() && completionInFlight === ticket) {
+                        completionInFlight = null;
+                        syncAssistanceButtons();
+                    }
+                }
             };
             own.listen(completeBtn, 'click', () => void finishAssistance(false));
             own.listen(cancelBtn, 'click', () => void finishAssistance(true));
@@ -872,20 +957,21 @@ export function createBrowserSideProvider({
                 getTargetId() { return tab.id; },
                 whenRegistered() { return registered; },
                 showAssistance(value) {
-                    assistance = value;
-                    assistanceText.textContent = `AI 请求协助：${value.message}`;
-                    assistanceBox.hidden = false;
-                    webview?.focus?.();
+                    if (disposed() || !validAssistance(value) || value.status !== 'waiting') return;
+                    if (!menu.hidden) closeMenu();
+                    ++assistanceRevision;
+                    renderAssistance(value);
+                    assistanceBox.focus?.({ preventScroll: true });
                 },
                 resume() {
                     syncEngineUi();
-                    void api?.browserActiveTarget?.(tab.id);
+                    void syncActiveTarget();
                 },
                 suspend() {},
                 focus() {
                     syncEngineUi();
                     if (!hasPage()) address.focus();
-                    else void api?.browserActiveTarget?.(tab.id);
+                    else void syncActiveTarget();
                 },
                 getUrl() {
                     return currentUrl;

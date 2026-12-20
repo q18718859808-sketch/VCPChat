@@ -306,30 +306,76 @@ html .side-browser-clear-confirm-actions .side-browser-menu-item:where(.vcp-ui-s
 
 /* 协作接管提示位于可信宿主工具栏下方，不注入远程网页。 */
 html .side-browser-assistance:where(.vcp-ui-scope, .vcp-ui-scope *) {
+    position: relative;
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    padding: 10px;
-    color: var(--vcp-ui-text-primary, inherit);
+    gap: 7px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    color: var(--vcp-ui-text-primary, CanvasText);
     background: var(--vcp-ui-color-background, Canvas);
+    background: color-mix(in srgb, var(--highlight-text, #299bca) 10%, var(--vcp-ui-color-background, Canvas));
+    border-inline-start: 3px solid var(--highlight-text, #299bca);
     border-bottom: 1px solid var(--border-color, currentColor);
+    font-size: 13px;
+    line-height: 1.5;
 }
 
 html .side-browser-assistance[hidden]:where(.vcp-ui-scope, .vcp-ui-scope *) { display: none; }
 
 html .side-browser-assistance-text:where(.vcp-ui-scope, .vcp-ui-scope *) {
-    flex: 1 1 100%;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 4.5em;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    font-weight: 500;
 }
 
 html .side-browser-assistance .side-browser-btn:where(.vcp-ui-scope, .vcp-ui-scope *) {
+    box-sizing: border-box;
     width: auto;
+    max-width: 100%;
     height: auto;
-    padding: 6px 10px;
+    min-height: 32px;
+    padding: 6px 9px;
     border: 1px solid var(--border-color, currentColor);
-    border-radius: 6px;
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    opacity: 1;
+}
+
+html .side-browser-assistance .side-browser-assistance-complete:where(.vcp-ui-scope, .vcp-ui-scope *) {
+    color: #fff;
+    background: #126554;
+    border-color: #126554;
+    font-weight: 600;
+}
+
+html .side-browser-assistance .side-browser-assistance-complete:hover:not(:disabled):where(.vcp-ui-scope, .vcp-ui-scope *) {
+    background: #0b5345;
+}
+
+html .side-browser-assistance .side-browser-btn:disabled:where(.vcp-ui-scope, .vcp-ui-scope *) {
+    opacity: 0.55;
+    cursor: progress;
+}
+
+html .side-browser-assistance .side-browser-btn:focus-visible:where(.vcp-ui-scope, .vcp-ui-scope *),
+html .side-browser-assistance-text:focus-visible:where(.vcp-ui-scope, .vcp-ui-scope *) {
+    outline: 2px solid var(--highlight-text, #299bca);
+    outline-offset: 2px;
 }
 
 html .side-browser-container.is-news-compact .side-browser-webview:where(.vcp-ui-scope, .vcp-ui-scope *) {
@@ -367,4 +413,11 @@ html .side-browser-shield:not([data-count=""])[data-count]::after {
     padding: 1px 3px;
     font: 9px/1.1 monospace;
     border-radius: 6px;
+}
+
+/* 收起的宿主菜单不能覆盖协作栏。显式布局规则可能覆盖 UA 的 [hidden]。 */
+html .side-browser-container .side-browser-menu[hidden],
+html .side-browser-container .side-browser-menu .side-browser-menu-item[hidden],
+html .side-browser-container .side-browser-menu .side-browser-clear-confirm[hidden] {
+    display: none !important;
 }

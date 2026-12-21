@@ -16,9 +16,9 @@ Odysseia V5 在保留 V1–V4 全部只读与受控下载能力、且不修改�
 
 ## 2. 原生 Skill 与迁移清单
 
-- **已安装 Skill**：`AppData/LoomSkills/odysseia-v5-probe.skill.json`（3 步：`target_activate` → `wait 250ms` → `execute_script ISOLATED`，`21508` 字节）
-- **迁移清单**：`tools/odysseia/v5/skills.create.json`（1 项，`21243` 字节）
-- **SHA-256**：`89d9061e5837a36828c010e44aec82f1720106a43aa9732a949d45722164fd91`
+- **已安装 Skill**：`AppData/LoomSkills/odysseia-v5-probe.skill.json`（3 步：`target_activate` → `wait 250ms` → `execute_script ISOLATED`，`21536` 字节）
+- **迁移清单**：`tools/odysseia/v5/skills.create.json`（1 项，`21271` 字节）
+- **SHA-256**：`5f08f65fbc4a09735974b059487fbd38b2c60207ce0f6e1b685b08e3b00f9cb5`
 
 ## 3. 实机对比基准（V4 vs V5）
 

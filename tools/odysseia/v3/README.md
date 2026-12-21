@@ -473,12 +473,12 @@ git diff --check -- tools/odysseia tests/odysseia*.test.js
 | --- | ---: | ---: |
 | V1 | 4 | 12969 |
 | V2 | 6 | 54546 |
-| V3 | 3 | 19623 |
-| 合计 | 13 | 87138 |
+| V3 | 3 | 19651 |
+| 合计 | 13 | 87166 |
 
 V3 当前导出清单 SHA-256：
 
-`1dc77c8fd2fb08a22894f0ce889f904dd693ff122e95d77cc790dea7584cc0a5`
+`16746aeac2961a6edbfa251d75adbe870b1776bf12caf4a02264f338beb1a033`
 
 > V4 迭代补充：`export.cjs` 激活等待压缩至 `250ms`；`resources.cjs` 泛化交付面板标题白名单与版本提取；`static-json.cjs` / `static-assets.cjs` 接入新类脑 `#📔︱ʀᴜʟᴇ` 14 项官方域名白名单外链审计；新增 `downloader.cjs` 并在 `host-runner.cjs` 暴露 `validateDownloadUrl` / `downloadAndInspect`（严格校验 Discord CDN、禁重定向、流式体积与超时限制、SHA-256 校验、独占 `wx` 落盘并自动联动 `inspectResource`）。
 

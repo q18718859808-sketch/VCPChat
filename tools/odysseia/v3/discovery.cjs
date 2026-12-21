@@ -13,7 +13,7 @@ function hints(text) {
   const commands = new Set();
   for (const line of s.split(/\r?\n/)) {
     if (/https?:\/\/|不要使用|禁止使用|已停用|已废弃/.test(line)) continue;
-    for (const hit of line.matchAll(/(?:^|[\s`，。,:：]|输入|使用|发送|通过)\/(下载|获取作品)(?=$|[\s`，。,:：！!]|拿卡|获取|领取)/gu))
+    for (const hit of line.matchAll(/(?:^|[\s`，。,:：]|输入|使用|发送|通过)\/(下载|获取作品)(?=$|[\s`，。,:：！!]|拿卡|获取|领取|命令|指令|即可|下载)/gu))
       commands.add(hit[1]);
   }
   const passwordMention = /密码|口令|提取码|暗号/.test(s);

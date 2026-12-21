@@ -13,6 +13,7 @@ const {
   scanManifestDir
 } = require('./manifest.cjs');
 const { downloadAndInspect } = require('../v3/downloader.cjs');
+const { downloadAuditAndPersistSinglePass } = require('../v6/single-pass-store.cjs');
 
 const getNow = () => Date['now']();
 const isArr = Array['isArray'];
@@ -166,6 +167,22 @@ function createPipeline({
     blockOnRiskEscalation = true,
     writeManifest = true
   } = {}) {
+    if (downloadImpl === downloadAndInspect) {
+      return downloadAuditAndPersistSinglePass({
+        url,
+        source,
+        work,
+        saveDir,
+        fileName,
+        expectedSha256,
+        maxBytes,
+        timeoutMs,
+        fetchImpl,
+        blockOnRiskEscalation,
+        writeManifest,
+        clock
+      });
+    }
     const timings = {};
     let existingIndex = null;
     if (saveDir) {

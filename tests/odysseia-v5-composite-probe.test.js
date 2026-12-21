@@ -289,3 +289,16 @@ test('composite-probe 单跳提取首楼、同作者更新楼层、四类获取�
   assert.equal(res.botPanels[0].delivery.status, 'panel_observed');
   assert.equal(res.botPanels[0].delivery.version, '20261217-超极简表格模板V2.5');
 });
+
+test('discovery.hints 准确识别“使用/下载命令”等中文后缀写法并维持负向拦截', () => {
+  const { hints } = require('../tools/odysseia/v3/discovery.cjs');
+  const a = hints('使用/下载命令下载填表提示词和表格模板，没有密码');
+  assert.deepEqual(a.commands, ['下载']);
+  assert.equal(a.explicitNone, true);
+
+  const b = hints('发送/获取作品指令即可领取');
+  assert.deepEqual(b.commands, ['获取作品']);
+
+  const c = hints('已废弃，不要使用/下载命令');
+  assert.deepEqual(c.commands, []);
+});

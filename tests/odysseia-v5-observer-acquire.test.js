@@ -65,10 +65,20 @@ function makeEl({
         if (p === '[role="option"]') return node.getAttribute('role') === 'option';
         if (p === 'ol[data-list-id="chat-messages"]') return node.tag === 'ol' && node.getAttribute('data-list-id') === 'chat-messages';
         if (p === 'main') return node.tag === 'main';
-        if (p.includes('jumpToPresentBar')) {
+        if (p === 'button[class*="jumpToPresentBar"]') {
+          return node.tag === 'button' && String(node.className || '').includes('jumpToPresentBar');
+        }
+        if (p === '[class*="jumpToPresentBar"]') {
           return String(node.className || '').includes('jumpToPresentBar');
         }
         return false;
+      };
+      const pushUnique = (el) => { if (!out.includes(el)) out.push(el); };
+      const walkDescendants = (node, pred) => {
+        for (const g of node._children || []) {
+          if (pred(g)) pushUnique(g);
+          walkDescendants(g, pred);
+        }
       };
       const walk = (node) => {
         for (const child of node._children || []) {
@@ -77,12 +87,19 @@ function makeEl({
               const targetId = p.slice(5, p.indexOf('"]'));
               if (child['id'] === targetId) {
                 for (const g of child._children || []) {
-                  if (g.tag === 'span' && g.getAttribute('role') === 'button') out.push(g);
+                  if (g.tag === 'span' && g.getAttribute('role') === 'button') pushUnique(g);
                 }
               }
+            } else if (p === '[class*="jumpToPresentBar"] button') {
+              if (String(child.className || '').includes('jumpToPresentBar')) {
+                walkDescendants(child, g => g.tag === 'button');
+              }
+            } else if (p === '[class*="jumpToPresentBar"] [role="button"]') {
+              if (String(child.className || '').includes('jumpToPresentBar')) {
+                walkDescendants(child, g => g.getAttribute('role') === 'button');
+              }
             } else if (matchOne(child, p)) {
-              out.push(child);
-              break;
+              pushUnique(child);
             }
           }
           walk(child);
@@ -160,9 +177,9 @@ test('buildObserverCode 通过 MutationObserver 毫秒级捕获自动触底后�
   let disconnected = false;
   let jumpClicked = 0;
 
-  const jumpBtn = makeEl({
+  const jumpInnerBtn = makeEl({
     tag: 'button',
-    className: 'jumpToPresentBar_abc',
+    attrs: { role: 'button' },
     innerText: '跳转至当前',
     onClick: () => {
       jumpClicked++;
@@ -172,8 +189,14 @@ test('buildObserverCode 通过 MutationObserver 毫秒级捕获自动触底后�
       }, 20);
     }
   });
+  const jumpBar = makeEl({
+    tag: 'div',
+    className: 'jumpToPresentBar_abc',
+    innerText: '您正在查看历史消息 跳转至当前',
+    children: [jumpInnerBtn]
+  });
 
-  const root = makeEl({ children: [listEl, jumpBtn] });
+  const root = makeEl({ children: [listEl, jumpBar] });
   const doc = {
     body: root,
     querySelectorAll: (sel) => root.querySelectorAll(sel),

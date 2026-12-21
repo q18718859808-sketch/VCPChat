@@ -34,9 +34,13 @@
 - `verify --file --manifest-dir`：`ok: true`、`status: "verified"`、`riskLevel: "low"`、`catalogCheck.status: "duplicate_sha256"`。
 - `verify --manifest-dir --vcp-envelope`：`status: "success"`、`result.status: "catalog_verified"`、`uniqueWorks: 1`。
 
-### 3. Discord 侧实机边界
+### 3. Discord 侧实机闭环验收（`browser:3`，老类脑 `1134557553011998840/1536619833750454322`）
 
-- `browser:3` 执行 `odysseia-v3-page` 只读预检返回 `login_route`，严守不读取登录表单、不代为登录红线；`bot-driver.cjs` 的完整 DOM 交互与防重放链路已通过沙箱与编排器离线闭环单测，待用户手动恢复 Discord 登录态后即可在 `browser:3` 直接补跑实机交互。
+- **完整交互链路打通**：`odysseia-v5-probe` 确认 `thread_mounted` 后，依次实机通过 `invokeBotCommandInDom`（`5 ms`，经「使用此 APP」分组提交 `/下载`）→ `observerRunner` 自动触底捕获 `odysseia-protect` 临时资源面板（`1212 ms`，`messageId: 1584543090734010448`）→ `openAndSelectVersionInDom` 四元组精确选版 `20261217--填表提示词`（`18 ms`，`option_clicked`）→ `observerRunner` 捕获原位交付面板（`9 ms`，`delivery_matched`，无门控）→ `extractDeliveryUrlsInDom` 零点击提取官方 Discord CDN 附件 URL（`DeepSeek-Flash_SQLite_V2.5.json`）。
+- **实机暴露并已回归固化的 3 项 DOM 兼容修复**：
+  1. `v7/bot-driver.cjs` `isInRecentSection` 识别「最近\n显示更多」并在命中「该服务器中的 APP / 使用此 APP」标题时提前返回 `false`，避免漏判快捷图标；
+  2. `v7/bot-driver.cjs` `findUseThisAppContainer` 要求目标容器包含标题下方非最近分组按钮，规避标题栏内「热门」排序按钮导致回溯提前截断；
+  3. `v5/observer-acquire.cjs` `tryJumpToPresent` 优先匹配 `jumpToPresentBar` 内层按钮，且与 `v7/bot-driver.cjs` 同步放宽窄侧栏（`361 px`）flex 压缩控件的 `visible()` 判定（`height > 0 && (width > 0 || scrollWidth > 0)`）。
 
 ## 安全红线
 
@@ -55,4 +59,4 @@ node tools/odysseia/v3/export.cjs --check
 node tools/odysseia/v5/export.cjs --check
 ```
 
-最新全量回归结果：V7 专项 **7/7 PASS**（`316.54 ms`），全量套件 **182/182 PASS**（`969.82 ms`）。
+最新全量回归结果：全量套件 **182/182 PASS**（`3477.80 ms`，含 V5/V7 实机 DOM 兼容回归用例），`git diff --check` 零问题。

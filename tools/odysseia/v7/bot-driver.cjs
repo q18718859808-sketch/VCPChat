@@ -173,12 +173,17 @@ function invokeBotCommandInDom(config, routeFn) {
     while (cur && cur !== rootDialog) {
       const lbl = (cur.getAttribute && cur.getAttribute('aria-label')) || '';
       if (/^(?:最近|Recent)/i.test(lbl.trim())) return true;
-      const prev = cur.previousElementSibling;
+      const prev = cur['previousElementSibling'];
       if (prev) {
-        const pt = (prev.innerText || '').trim();
-        if (/^(?:最近|Recent)$/i.test(pt)) return true;
+        const pt = (prev['innerText'] || '').trim();
+        if (/^(?:该服务器中的\s*APP|Apps?\s+in\s+this\s+Server|使用此\s*APP|Use\s+this\s+App)(?:\s+(?:显示更多|收起|Show\s+more|Show\s+less))?$/i.test(pt)) {
+          return false;
+        }
+        if (/^(?:最近|Recent)(?:\s+(?:显示更多|收起|Show\s+more|Show\s+less))?$/i.test(pt)) {
+          return true;
+        }
       }
-      cur = cur.parentElement;
+      cur = cur['parentElement'];
     }
     return false;
   };
@@ -186,18 +191,25 @@ function invokeBotCommandInDom(config, routeFn) {
   const findUseThisAppContainer = (dialog) => {
     const headings = all('h1, h2, h3, h4, div, span', dialog).filter(el => {
       if (!visible(el)) return false;
-      const t = (el.innerText || '').trim();
+      const t = (el['innerText'] || '').trim();
       return /^(?:使用此\s*APP|Use\s+this\s+App)$/i.test(t);
     });
     if (headings.length === 0) return null;
     for (const h of headings) {
-      let box = h.parentElement;
-      while (box && box !== dialog) {
-        const btns = all('button, [role="button"]', box).filter(isClickable);
-        if (btns.length > 0 && !isInRecentSection(h, dialog)) {
+      if (isInRecentSection(h, dialog)) continue;
+      const hTop = h.getBoundingClientRect()['top'];
+      let box = h['parentElement'];
+      while (box) {
+        const hasBelowBtn = all('button, [role="button"]', box).some(b => {
+          if (!isClickable(b)) return false;
+          if (isInRecentSection(b, dialog)) return false;
+          return b.getBoundingClientRect()['top'] + 4 >= hTop;
+        });
+        if (hasBelowBtn) {
           return { heading: h, container: box };
         }
-        box = box.parentElement;
+        if (box === dialog) break;
+        box = box['parentElement'];
       }
     }
     return null;
@@ -368,7 +380,7 @@ function openAndSelectVersionInDom(expected, routeFn, classifyFn, parseOptionFn)
     if (!el || typeof el.getBoundingClientRect !== 'function') return false;
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
-    return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+    return r['height'] > 0 && (r['width'] > 0 || (el['scrollWidth'] || 0) > 0) && st['visibility'] !== 'hidden' && st['display'] !== 'none';
   };
   const sleepMs = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 

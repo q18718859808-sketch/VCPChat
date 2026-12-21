@@ -80,7 +80,7 @@ function observerRunner(routeFn, classifyBotFn, parseOptionFn, evaluateFn, confi
   const visible = (el) => {
     const b = el.getBoundingClientRect();
     const st = getComputedStyle(el);
-    return b.width > 0 && b.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+    return b['height'] > 0 && (b['width'] > 0 || (el['scrollWidth'] || 0) > 0) && st['visibility'] !== 'hidden' && st['display'] !== 'none';
   };
   const unsafeRe = /密码|口令|提取码|密钥|token|password|https?:|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
   const isUnsafeText = (t) => {
@@ -217,12 +217,16 @@ function observerRunner(routeFn, classifyBotFn, parseOptionFn, evaluateFn, confi
 
   function tryJumpToPresent() {
     if (!autoJump) return false;
-    const candidates = all('[class*="jumpToPresentBar"] button, button[class*="jumpToPresentBar"], [class*="jumpToPresentBar"]').filter(el =>
-      visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
-      /跳转至当前|Jump to Present/i.test(el.innerText || '')
+    const isJumpCandidate = (el) => (
+      visible(el) && !el['disabled'] && el.getAttribute('aria-disabled') !== 'true' &&
+      /跳转至当前|Jump to Present/i.test(el['innerText'] || '')
     );
-    if (candidates.length === 1 && typeof candidates[0].click === 'function') {
-      candidates[0].click();
+    const innerButtons = all('[class*="jumpToPresentBar"] button, [class*="jumpToPresentBar"] [role="button"], button[class*="jumpToPresentBar"]').filter(isJumpCandidate);
+    const candidates = innerButtons.length > 0
+      ? innerButtons
+      : all('[class*="jumpToPresentBar"]').filter(isJumpCandidate);
+    if (candidates.length === 1 && typeof candidates[0]['click'] === 'function') {
+      candidates[0]['click']();
       return true;
     }
     return false;

@@ -256,25 +256,71 @@ test('invokeBotCommandInDom 兼容 role=button、隔离最近与使用此APP、�
     onClick: () => {
       clickedLog.push('app_card');
       setTimeout(() => {
-        const useAppWrap = makeEl({
+        const useAppHeader = makeEl({
           tag: 'div',
           children: [
             makeEl({ tag: 'h3', innerText: '使用此 APP', top: 120 }),
             makeEl({
-              tag: 'div',
-              attrs: { role: 'button', 'aria-label': '发送 下载' },
-              innerText: '发送 下载',
-              top: 160,
-              onClick: () => clickedLog.push('use_this_app_download')
+              tag: 'button',
+              attrs: { role: 'button', 'aria-label': '排序' },
+              innerText: '热门',
+              top: 114,
+              onClick: () => clickedLog.push('sort_button_wrong')
             })
           ]
         });
-        launcherDialog.appendChild(useAppWrap);
+        const useAppList = makeEl({
+          tag: 'div',
+          children: [
+            makeEl({
+              tag: 'div',
+              attrs: { role: 'button' },
+              innerText: '下载 获取本帖资源的下载列表。 发送',
+              top: 152,
+              children: [
+                makeEl({
+                  tag: 'button',
+                  attrs: { role: 'button', 'aria-label': '发送 下载' },
+                  innerText: '发送',
+                  top: 160,
+                  onClick: () => clickedLog.push('use_this_app_download')
+                })
+              ]
+            })
+          ]
+        });
+        launcherDialog.appendChild(useAppHeader);
+        launcherDialog.appendChild(useAppList);
       }, 30);
     }
   });
+  const recentAppsWrap = makeEl({
+    tag: 'div',
+    children: [
+      makeEl({ tag: 'div', innerText: '最近\n显示更多' }),
+      makeEl({
+        tag: 'div',
+        children: [
+          makeEl({
+            tag: 'div',
+            attrs: { role: 'button', 'aria-label': BOT_APP_NAME + ' 下载喵' },
+            innerText: BOT_APP_NAME,
+            onClick: () => clickedLog.push('recent_app_wrong')
+          })
+        ]
+      })
+    ]
+  });
+  const serverAppsWrap = makeEl({
+    tag: 'div',
+    children: [
+      makeEl({ tag: 'div', innerText: '该服务器中的 APP\n显示更多' }),
+      makeEl({ tag: 'div', children: [appCard] })
+    ]
+  });
   launcherDialog.appendChild(recentSection);
-  launcherDialog.appendChild(appCard);
+  launcherDialog.appendChild(recentAppsWrap);
+  launcherDialog.appendChild(serverAppsWrap);
   root.appendChild(launcherDialog);
 
   const appEntryBtn = makeEl({

@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "1.0.0",
+  "name": "Odysseia",
+  "version": "1.0.0",
+  "displayName": "Odysseia 类脑社区工具链",
+  "description": "Odysseia V6/V7 全链路 VCP 同步插件封装：提供本地 Sidecar 资产台账、纯内存静态安全核验、零 DOM 批量更新巡检、索引检索/作品详情与单跳作品探测结构化入口。全程默认不执行、不导入、不提取凭据。",
+  "author": "Nova",
+  "pluginType": "synchronous",
+  "entryPoint": {
+    "type": "nodejs",
+    "command": "node odysseia_plugin.js"
+  },
+  "communication": {
+    "protocol": "stdio",
+    "timeout": 60000
+  },
+  "configSchema": {
+    "ODYSSEIA_DEFAULT_MANIFEST_DIR": {
+      "type": "string",
+      "description": "默认的 Odysseia 本地资产与 Sidecar (.meta.json) 台账绝对目录路径（可选）。",
+      "default": ""
+    }
+  },
+  "capabilities": {
+    "invocationCommands": [
+      {
+        "command": "help",
+        "description": "功能: 查看 Odysseia 插件可用指令、参数概览与安全边界说明。\n参数: 无。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」help「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "catalog",
+        "description": "功能: 扫描本地 Sidecar (.meta.json) 构建作品与 SHA-256 资产台账摘要（纯离线、只读）。\n参数:\n- manifestDir (字符串, 必需，支持别名 dir): 本地台账目录的绝对路径（未提供时尝试读取 ODYSSEIA_DEFAULT_MANIFEST_DIR）。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」catalog「末」,\nmanifestDir:「始」C:\\path\\to\\odysseia-assets「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "verify",
+        "description": "功能: 对单个资产文件执行纯内存只读静态安全检查（JSON/PNG/ZIP/7z/RAR，含 14 项官方白名单外链审计），或核验整个台账目录的资产完整性与风险分布。绝不执行或导入任何资源。\n参数:\n- file (字符串, 可选，支持别名 filePath): 待核验资产文件的绝对路径。\n- manifestDir (字符串, 可选，支持别名 dir): 本地台账目录绝对路径；与 file 同时提供时额外执行 SHA-256 去重与跨版本安全 Diff。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」verify「末」,\nfile:「始」C:\\path\\to\\asset.json「末」,\nmanifestDir:「始」C:\\path\\to\\odysseia-assets「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "check-updates",
+        "description": "功能: 基于本地台账复用索引站只读端点零 DOM 批量检测上游更新（需宿主/受控会话传输支持，独立 stdio 进程严守不提取凭据红线）。\n参数:\n- manifestDir (字符串, 必需，支持别名 dir): 本地台账目录绝对路径。\n- workKeys (字符串, 可选): 逗号分隔的目标 workKey 过滤列表。\n- maxWorks (整数, 可选): 单次巡检最大作品数（默认 50，上限 200）。\n- includeAuthor (布尔值, 可选): 是否附带作者档案统计。\n- bypassCache (布尔值, 可选): 是否绕过 TTL 缓存。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」check-updates「末」,\nmanifestDir:「始」C:\\path\\to\\odysseia-assets「末」,\nmaxWorks:「始」20「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "search",
+        "description": "功能: 通过索引站只读端点检索并重排社区作品（需宿主/受控会话传输支持）。\n参数:\n- keyword (字符串, 可选，支持别名 query/q): 检索关键词。\n- tags (字符串, 可选): 逗号分隔的包含标签。\n- excludeTags (字符串, 可选): 逗号分隔的排除标签。\n- author (字符串, 可选): 作者 Snowflake ID。\n- sort (字符串, 可选): 排序方式（relevance / last_active_desc / created_desc / reply_desc / reaction_desc）。\n- limit (整数, 可选): 返回条数上限（1–100）。\n- enrichTopK (整数, 可选): 对前 K 条自动补全作品详情（0–5）。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」search「末」,\nkeyword:「始」酒馆助手「末」,\ntags:「始」酒馆扩展「末」,\nsort:「始」reaction_desc「末」,\nlimit:「始」20「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "thread",
+        "description": "功能: 按 Snowflake ID 查询单个索引站作品详情，可选附带相似作品与作者档案（需宿主/受控会话传输支持）。\n参数:\n- threadId (字符串, 必需): 17–20 位 Discord 线程 Snowflake ID。\n- similar (布尔值, 可选): 是否同时拉取相似作品。\n- includeAuthor (布尔值, 可选): 是否同时拉取作者档案。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」thread「末」,\nthreadId:「始」1536619833750454322「末」,\nsimilar:「始」true「末」\n<<<[END_TOOL_REQUEST]>>>"
+      },
+      {
+        "command": "probe",
+        "description": "功能: 单跳只读探测 Discord 双社区作品帖（需进程内注入 LoomControllerService 桥接；纯独立 stdio 进程会安全返回 bridge_unavailable）。\n参数:\n- guildId (字符串, 可选): 社区 Guild ID（老类脑 1134557553011998840 或新类脑 1380075940285124724）。\n- threadId (字符串, 可选): 目标帖子 Snowflake ID。\n- threadUrl (字符串, 可选): 完整 Discord 帖子地址。\n- tab (字符串, 可选): 指定复用标签（如 browser:3）。\n- noNavigate (布尔值, 可选): 为 true 时仅原地探测不跳转。\n调用格式:\n<<<[TOOL_REQUEST]>>>\ntool_name:「始」Odysseia「末」,\ncommand:「始」probe「末」,\nguildId:「始」1134557553011998840「末」,\nthreadId:「始」1536619833750454322「末」,\nnoNavigate:「始」true「末」\n<<<[END_TOOL_REQUEST]>>>"
+      }
+    ]
+  }
+}

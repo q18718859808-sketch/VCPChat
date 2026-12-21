@@ -7,6 +7,7 @@ const { rankItems } = require('../v5/ranker.cjs');
 const { code: COMPOSITE_PROBE_CODE } = require('../v5/composite-probe.cjs');
 const { buildObserverCode } = require('../v5/observer-acquire.cjs');
 const { BLOCKING_PAGE_STATUSES } = require('../v5/pipeline.cjs');
+const { createOdysseiaBotDriver } = require('../v7/bot-driver.cjs');
 
 const RETRYABLE_PROBE_STATUSES = Object.freeze(new Set([
   'not_ready',
@@ -30,6 +31,8 @@ function createOdysseiaV6Orchestrator({
   controller = null,
   bridge = null,
   indexApi = null,
+  botDriver = null,
+  storeRoot = null,
   manifestDir = null,
   indexTabId = null,
   discordTabId = null,
@@ -60,6 +63,10 @@ function createOdysseiaV6Orchestrator({
     timeoutMs,
     clock: now
   });
+
+  const resolvedBotDriver = botDriver || (resolvedBridge
+    ? createOdysseiaBotDriver({ bridge: resolvedBridge, storeRoot, clock: now })
+    : null);
 
   async function discover({
     searchOptions = {},
@@ -234,8 +241,29 @@ function createOdysseiaV6Orchestrator({
 
   async function acquireWork({
     tabId = discordTabId,
-    observerOptions = {}
+    observerOptions = {},
+    botOptions = null
   } = {}) {
+    if (botOptions && typeof botOptions === 'object') {
+      if (!resolvedBotDriver) {
+        return { ok: false, stage: 'acquire', status: 'bot_driver_unavailable', needsUserAction: false, result: null, timings: {} };
+      }
+      const timings = {};
+      const t0 = now();
+      const result = await resolvedBotDriver.acquireResource({
+        tabId,
+        ...botOptions
+      });
+      timings.acquireMs = Math.max(0, Math.round(now() - t0));
+      return {
+        ok: !!result?.ok,
+        stage: 'acquire',
+        status: result?.status || (result?.ok ? 'ok' : 'acquire_failed'),
+        needsUserAction: !!result?.needsUserAction,
+        result,
+        timings
+      };
+    }
     if (!resolvedBridge) {
       return { ok: false, stage: 'acquire', status: 'bridge_unavailable', needsUserAction: false, result: null, timings: {} };
     }
@@ -304,6 +332,7 @@ function createOdysseiaV6Orchestrator({
     maxReadyRetries = 6,
     retryDelayMs = 150,
     observerOptions = null,
+    botOptions = null,
     downloadOptions = null
   } = {}) {
     const startedAt = now();
@@ -370,10 +399,17 @@ function createOdysseiaV6Orchestrator({
     }
 
     let acquireRes = null;
-    if (observerOptions && resolvedBridge) {
+    if ((observerOptions || botOptions) && resolvedBridge) {
       acquireRes = await acquireWork({
         tabId: inspectRes?.tabId || tabId,
-        observerOptions
+        observerOptions: observerOptions || {},
+        botOptions: botOptions
+          ? {
+              guildId: guildId || selected?.guildId || inspectRes?.probe?.source?.guild || null,
+              threadId: threadId || selected?.['id'] || inspectRes?.probe?.source?.thread || null,
+              ...botOptions
+            }
+          : null
       });
       trace.push({ stage: 'acquire', ok: acquireRes.ok, status: acquireRes.status, timings: acquireRes.timings });
       if (!acquireRes.ok) {
@@ -393,7 +429,11 @@ function createOdysseiaV6Orchestrator({
     }
 
     let assetRes = null;
-    if (downloadOptions && downloadOptions['url']) {
+    const capturedUrl = isArr(acquireRes?.result?.downloadUrls) && acquireRes.result.downloadUrls.length > 0
+      ? acquireRes.result.downloadUrls[0]
+      : null;
+    const effectiveDownloadUrl = downloadOptions?.['url'] || capturedUrl;
+    if (downloadOptions && effectiveDownloadUrl) {
       const mergedSource = {
         guildId: selected?.guildId || inspectRes?.probe?.source?.guild || guildId || null,
         threadId: selected?.['id'] || inspectRes?.probe?.source?.thread || threadId || null,
@@ -409,6 +449,7 @@ function createOdysseiaV6Orchestrator({
       };
       assetRes = await fetchAsset({
         ...downloadOptions,
+        url: effectiveDownloadUrl,
         source: mergedSource,
         work: mergedWork
       });
@@ -457,6 +498,7 @@ function createOdysseiaV6Orchestrator({
   return Object.freeze({
     bridge: resolvedBridge,
     indexApi: resolvedIndexApi,
+    botDriver: resolvedBotDriver,
     discover,
     inspectWork,
     acquireWork,

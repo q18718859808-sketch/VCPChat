@@ -249,6 +249,18 @@ function createLoomBridge({
     return res.value;
   }
 
+  async function runBotAction({ tab = null, code, activateIfNeeded = true } = {}) {
+    let resolvedTab = tab;
+    if (!resolvedTab) {
+      const found = await resolveTab('discord');
+      if (!found.ok) return { ok: false, status: found.status };
+      resolvedTab = found.tab.tabId;
+    }
+    const res = await executeIsolated(resolvedTab, code, { activateIfNeeded });
+    if (!res.ok) return { ok: false, status: res.status };
+    return res.value;
+  }
+
   return Object.freeze({
     listTabs,
     resolveTab,
@@ -257,6 +269,7 @@ function createLoomBridge({
     createBrowserFetchAdapter,
     runCompositeProbe,
     runAcquireObserver,
+    runBotAction,
     resetActiveCache() { lastActiveTabId = null; }
   });
 }
